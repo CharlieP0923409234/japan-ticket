@@ -132,6 +132,59 @@
   .wallet[aria-disabled="true"] { background: #7c868c; pointer-events: none; }
   .hint { margin: 10px 0 0; font-size: 12px; color: var(--muted); }
 
+
+  [hidden] { display: none !important; }
+  .gate { width: 100%; max-width: 390px; text-align: center; position: relative; z-index: 1; }
+  .gate .eyebrow {
+    margin: 0 0 8px; font-size: 13px; letter-spacing: .22em; text-transform: uppercase; color: #f1d6bb;
+  }
+  .gate h1 {
+    margin: 0 0 26px; font-family: var(--cond); font-weight: 700; font-size: 38px; line-height: 1.05;
+    text-transform: uppercase; text-wrap: balance;
+  }
+  .board {
+    background: #0c1b25; border-radius: 14px; padding: 18px 16px;
+    box-shadow: 0 24px 50px -20px rgba(0,0,0,.7), inset 0 0 0 1px rgba(255,255,255,.07);
+  }
+  .board-head {
+    display: flex; justify-content: space-between; margin-bottom: 14px;
+    font-size: 11px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: #f0b429;
+  }
+  .board-row { display: flex; align-items: center; gap: 12px; }
+  .board-row + .board-row { margin-top: 12px; }
+  .board-label {
+    flex: 0 0 44px; text-align: left;
+    font-size: 10.5px; letter-spacing: .16em; text-transform: uppercase; color: #8ea3ae;
+  }
+  .tiles { display: flex; gap: 5px; perspective: 400px; }
+  .tiles span {
+    position: relative; width: 46px; height: 60px; border-radius: 6px;
+    background: linear-gradient(#1d323f 0 50%, #16293500 50%), #162935;
+    color: var(--paper); font-family: var(--cond); font-weight: 700; font-size: 42px; line-height: 60px;
+    text-align: center;
+  }
+  .tiles span::after {
+    content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 2px; margin-top: -1px;
+    background: #0c1b25;
+  }
+  .tiles span.flip { animation: flip .11s ease-out; }
+  .tiles span.landed { color: #ffd76a; }
+  @keyframes flip { from { transform: rotateX(80deg); } }
+  .reveal {
+    margin-top: 26px; width: 100%; min-height: 56px; padding: 12px 18px;
+    border: 0; border-radius: 12px; background: var(--red); color: #fff;
+    font-family: var(--cond); font-weight: 700; font-size: 22px; letter-spacing: .08em; text-transform: uppercase;
+    cursor: pointer; -webkit-tap-highlight-color: transparent;
+    animation: pulse 1.8s ease-in-out infinite;
+  }
+  .reveal:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+  .reveal:disabled { animation: none; opacity: .55; }
+  @keyframes pulse { 50% { transform: scale(1.03); box-shadow: 0 0 0 10px rgba(192,67,47,.18); } }
+  .burst { position: fixed; left: 50%; top: 45%; width: 14px; height: 9px; border-radius: 80% 20% 80% 20%; pointer-events: none; z-index: 5; }
+  @media (prefers-reduced-motion: reduce) {
+    .reveal, .tiles span.flip { animation: none; }
+  }
+
   .petals { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
   .petals b {
     position: absolute; top: -20px; width: 12px; height: 8px;
@@ -154,7 +207,19 @@
 <body>
 <div class="petals" aria-hidden="true"></div>
 
-<main>
+<section class="gate" id="gate">
+  <p class="eyebrow" id="gateGreeting"></p>
+  <h1>Your gift is ready to board</h1>
+  <div class="board">
+    <div class="board-head"><span>Departures</span><span>Gate 1</span></div>
+    <div class="board-row"><span class="board-label">From</span><div class="tiles" id="tilesFrom" aria-hidden="true"></div></div>
+    <div class="board-row"><span class="board-label">To</span><div class="tiles" id="tilesTo" aria-hidden="true"></div></div>
+    <p id="boardStatus" role="status" style="position:absolute;left:-9999px"></p>
+  </div>
+  <button class="reveal" id="reveal" type="button">Reveal destination</button>
+</section>
+
+<main id="ticketView" hidden>
   <div class="intro">
     <p id="greeting"></p>
     <h1>We're going to <span>Japan</span></h1>
@@ -445,6 +510,74 @@
     btn.removeAttribute("href");
     document.getElementById("hint").textContent = "Pass link not added yet.";
   }
+
+
+  // ── Reveal sequence ────────────────────────────────────────
+  const gate = document.getElementById("gate");
+  const ticketView = document.getElementById("ticketView");
+  const revealBtn = document.getElementById("reveal");
+  const dest = TRIP.toCity.toUpperCase();
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  document.getElementById("gateGreeting").textContent = TRIP.greeting;
+
+  const tile = (ch) => { const s = document.createElement("span"); s.textContent = ch; return s; };
+  const fromTiles = [...TRIP.from].map(tile);
+  const toTiles = [...dest].map(() => tile("?"));
+  document.getElementById("tilesFrom").append(...fromTiles);
+  document.getElementById("tilesTo").append(...toTiles);
+
+  function burst() {
+    if (calm) return;
+    const colors = ["#f6dcd9", "#eebfc4", "#e07a45", "#c8472f", "#f7efdd"];
+    for (let i = 0; i < 46; i++) {
+      const b = document.createElement("i");
+      b.className = "burst";
+      b.style.background = colors[i % colors.length];
+      document.body.appendChild(b);
+      const a = Math.random() * Math.PI * 2, d = 120 + Math.random() * 260;
+      b.animate([
+        { transform: "translate(-50%,-50%) rotate(0deg) scale(1)", opacity: 1 },
+        { transform: `translate(${Math.cos(a) * d}px, ${Math.sin(a) * d + 160}px) rotate(${Math.random() * 720}deg) scale(.6)`, opacity: 0 }
+      ], { duration: 1500 + Math.random() * 900, easing: "cubic-bezier(.1,.7,.3,1)" }).onfinish = () => b.remove();
+    }
+  }
+
+  function showTicket() {
+    gate.hidden = true;
+    ticketView.hidden = false;
+    scrollTo(0, 0);
+    burst();
+  }
+
+  revealBtn.addEventListener("click", () => {
+    revealBtn.disabled = true;
+    revealBtn.textContent = "Now boarding…";
+    document.getElementById("boardStatus").textContent = "Destination: " + TRIP.toCity + ", Japan";
+    if (calm) {
+      toTiles.forEach((t, i) => { t.textContent = dest[i]; t.classList.add("landed"); });
+      setTimeout(showTicket, 900);
+      return;
+    }
+    const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    const start = performance.now();
+    const landAt = toTiles.map((_, i) => 1100 + i * 520);
+    const spin = setInterval(() => {
+      const t = performance.now() - start;
+      let done = true;
+      toTiles.forEach((el, i) => {
+        if (el.classList.contains("landed")) return;
+        if (t >= landAt[i]) {
+          el.textContent = dest[i];
+          el.classList.add("landed");
+        } else {
+          el.textContent = letters[Math.floor(Math.random() * 26)];
+          done = false;
+        }
+        el.classList.remove("flip"); void el.offsetWidth; el.classList.add("flip");
+      });
+      if (done) { clearInterval(spin); setTimeout(showTicket, 1100); }
+    }, 70);
+  });
 
   const petals = document.querySelector(".petals");
   for (let i = 0; i < 14; i++) {
